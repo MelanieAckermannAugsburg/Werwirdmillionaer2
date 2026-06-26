@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiB – Wer wird Millionär?</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(ellipse at top, #0a2a5e 0%, #06173a 50%, #020a1c 100%);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+  .container { width: 100%; max-width: 900px; }
+  .start-screen, .end-screen { text-align: center; padding: 40px 20px; }
+  .start-screen h1, .end-screen h1 {
+    font-size: 42px; font-weight: 800;
+    background: linear-gradient(180deg, #ffd87a 0%, #c4972b 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    margin-bottom: 12px; letter-spacing: 1px;
+    text-shadow: 0 0 30px rgba(255,216,122,0.3);
+  }
+  .start-screen h2 { font-size: 22px; font-weight: 400; color: #b9c5e0; margin-bottom: 32px; }
+  .start-screen p, .end-screen p { font-size: 16px; color: #b9c5e0; margin-bottom: 24px; line-height: 1.6; }
+  .start-screen ul { text-align: left; max-width: 400px; margin: 0 auto 32px; list-style: none; color: #c8d3eb; font-size: 15px; line-height: 2; }
+  .start-screen li::before { content: "→ "; color: #ffd87a; font-weight: bold; }
+  .btn-primary {
+    background: linear-gradient(180deg, #ffd87a 0%, #d09b2e 100%);
+    color: #1a0a00; border: none; padding: 14px 32px; font-size: 17px; font-weight: 700;
+    border-radius: 8px; cursor: pointer; letter-spacing: 0.5px;
+    box-shadow: 0 4px 14px rgba(255,216,122,0.3), inset 0 1px 0 rgba(255,255,255,0.4);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(255,216,122,0.45), inset 0 1px 0 rgba(255,255,255,0.4); }
+.btn-primary:active { transform: translateY(0); }
+  .game-screen { display: none; }
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 20px; padding: 12px 18px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,216,122,0.15);
+    border-radius: 10px; font-size: 14px; color: #b9c5e0; flex-wrap: wrap; gap: 8px;
+  }
+  .header strong { color: #ffd87a; font-weight: 600; }
+  .tier-pill {
+    background: rgba(255,216,122,0.12); color: #ffd87a; padding: 4px 12px;
+    border-radius: 20px; font-size: 13px; font-weight: 600; border: 1px solid rgba(255,216,122,0.3);
+  }
+  .progress-bar { height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden; margin-bottom: 20px; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, #ffd87a, #ff9d2e); transition: width 0.4s ease; width: 0%; }
+  .question-card {
+    background: linear-gradient(135deg, rgba(20,50,120,0.6) 0%, rgba(10,30,80,0.6) 100%);
+  border: 1px solid rgba(255,216,122,0.25); padding: 28px; border-radius: 14px;
+    margin-bottom: 18px; font-size: 18px; line-height: 1.5; font-weight: 500;
+    min-height: 90px; display: flex; align-items: center;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.answer {
+    display: flex; align-items: center; gap: 14px; padding: 16px 18px;
+    background: linear-gradient(135deg, rgba(20,50,120,0.45) 0%, rgba(10,30,80,0.45) 100%);
+ border: 1px solid rgba(255,216,122,0.2); border-radius: 10px; cursor: pointer;
+    font-size: 15px; text-align: left; color: #fff; transition: all 0.2s;
+    font-family: inherit; line-height: 1.4; box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  .answer:hover:not(.disabled):not(.selected):not(.correct):not(.wrong) {
+    background: linear-gradient(135deg, rgba(255,216,122,0.18) 0%, rgba(255,157,46,0.18) 100%);
+    border-color: rgba(255,216,122,0.6); transform: translateY(-1px);
+  }
+  .answer.selected {
+    background: linear-gradient(135deg, #d09b2e 0%, #a06f1a 100%);
+    border-color: #ffd87a; color: #1a0a00; font-weight: 600;
+ animation: pulseSelect 0.8s infinite;
+  }
+  .answer.correct {
+    background: linear-gradient(135deg, #2da14a 0%, #1d7234 100%);
+    border-color: #5dd97e; color: #fff; font-weight: 600;
+    box-shadow: 0 0 20px rgba(93,217,126,0.5); animation: none;
+  }
+  .answer.wrong {
+    background: linear-gradient(135deg, #c93232 0%, #8e2222 100%);
+    border-color: #ff7575; color: #fff; font-weight: 600; animation: none;
+  }
+  .answer.disabled { opacity: 0.3; cursor: not-allowed; }
+  @keyframes pulseSelect {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,216,122,0.6); }
+    50% { box-shadow: 0 0 0 8px rgba(255,216,122,0); }
+  }
+  .letter {
+    width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,216,122,0.15); color: #ffd87a; border-radius: 6px;
+    font-weight: 700; flex-shrink: 0; font-size: 14px; border: 1px solid rgba(255,216,122,0.4);
+  }
+  .answer.selected .letter, .answer.correct .letter, .answer.wrong .letter {
+background: rgba(255,255,255,0.25); color: #fff; border-color: rgba(255,255,255,0.5);
+  }
+  .hint-box {
+    margin-top: 14px; background: rgba(255,216,122,0.08);
+    border: 1px solid rgba(255,216,122,0.3); border-radius: 8px;
+    padding: 12px 16px; font-size: 14px; color: #ffe7b0; line-height: 1.5; display: none;
+  }
+  .hint-box.show { display: block; }
+  .hint-box strong { color: #ffd87a; font-weight: 600; }
+  .controls { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; gap: 12px; flex-wrap: wrap; }
+  .jokers { display: flex; gap: 8px; flex-wrap: wrap; }
+  .joker {
+    padding: 9px 14px; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,216,122,0.35); border-radius: 8px; cursor: pointer;
+    font-size: 13px; color: #ffd87a; font-family: inherit; font-weight: 600;
+    letter-spacing: 0.3px; transition: all 0.15s;
+  }
+  .joker:hover:not(.used) { background: rgba(255,216,122,0.15); transform: translateY(-1px); }
+  .joker.used { opacity: 0.25; cursor: not-allowed; text-decoration: line-through; }
+  .btn-next {
+    padding: 11px 22px; background: linear-gradient(180deg, #ffd87a 0%, #d09b2e 100%);
+    color: #1a0a00; border: none; border-radius: 8px; cursor: pointer;
+    font-size: 14px; font-weight: 700; font-family: inherit;
+    box-shadow: 0 3px 10px rgba(255,216,122,0.3); display: none;
+  }
+  .btn-next:hover { transform: translateY(-2px); box-shadow: 0 5px 14px rgba(255,216,122,0.4); }
+  .end-screen { display: none; }
+  .end-score {
+    font-size: 56px; font-weight: 800;
+    background: linear-gradient(180deg, #ffd87a 0%, #d09b2e 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+margin: 24px 0; text-shadow: 0 0 40px rgba(255,216,122,0.4);
+  }
+  .stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; max-width: 500px; margin: 0 auto 28px; }
+  .stat { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,216,122,0.2); padding: 14px 8px; border-radius: 10px; }
+  .stat-num { font-size: 24px; font-weight: 700; color: #ffd87a; }
+  .stat-label { font-size: 12px; color: #8da0c0; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+  @media (max-width: 600px) {
+    .answers { grid-template-columns: 1fr; }
+    .question-card { font-size: 16px; padding: 22px 20px; }
+    .start-screen h1, .end-screen h1 { font-size: 32px; }
+    .end-score { font-size: 44px; }
+.header { font-size: 13px; padding: 10px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- START -->
+  <div class="start-screen" id="start-screen">
+    <h1>Wer wird WiB-Profi?</h1>
+    <h2>Das Quiz zur Sozialen Marktwirtschaft</h2>
+<p>35 Fragen in 7 Schwierigkeitsstufen –<br>von <em>sehr leicht</em> bis <em>Profi</em>.</p>
+    <ul>
+    <li>Ausbildung &amp; Berufswahl</li>
+      <li>Sozialversicherungen</li>
+    <li>Geld, Banken &amp; Zahlungsverkehr</li>
+      <li>Schlüsselqualifikationen &amp; Zukunft der Arbeit</li>
+    </ul>
+    <p style="font-size:14px;opacity:0.8;">Drei Joker: <strong style="color:#ffd87a;">50 : 50</strong> &nbsp;·&nbsp; <strong style="color:#ffd87a;">Tipp</strong> &nbsp;·&nbsp; <strong style="color:#ffd87a;">Skip</strong></p>
+    <br>
+    <button class="btn-primary" id="start-btn">Quiz starten</button>
+  </div>
+
+  <!-- GAME -->
+  <div class="game-screen" id="game-screen">
+    <div class="header">
+      <span>Frage <strong id="num">1</strong> / 35</span>
+      <span class="tier-pill" id="tier-pill">Stufe 1 · sehr leicht</span>
+   <span>Punkte: <strong id="score">0</strong></span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="fill"></div></div>
+    <div class="question-card" id="question"></div>
+    <div class="answers" id="answers"></div>
+    <div class="hint-box" id="hint-box"></div>
+    <div class="controls">
+      <div class="jokers">
+        <button class="joker" data-jk="5050">50 : 50</button>
+        <button class="joker" data-jk="tipp">Tipp</button>
+     <button class="joker" data-jk="skip">Skip</button>
+      </div>
+      <button class="btn-next" id="next-btn">Nächste Frage →</button>
+ </div>
+  </div>
+
+  <!-- END -->
+  <div class="end-screen" id="end-screen">
+    <h1 id="end-title">Geschafft!</h1>
+    <p id="end-msg"></p>
+    <div class="end-score" id="end-score">0 / 35</div>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-num" id="stat-correct">0</div><div class="stat-label">Richtig</div></div>
+      <div class="stat"><div class="stat-num" id="stat-wrong">0</div><div class="stat-label">Falsch</div></div>
+      <div class="stat"><div class="stat-num" id="stat-skipped">0</div><div class="stat-label">Übersprungen</div></div>
+    </div>
+    <button class="btn-primary" id="restart-btn">Nochmal spielen</button>
+  </div>
+
+</div>
+
+<script>
+var TIER_NAMES = {1:"sehr leicht", 2:"leicht", 3:"mittel", 4:"mittel +", 5:"schwer", 6:"schwer +", 7:"Profi"};
+
+var QUESTIONS = [
+
+  // ── STUFE 1 – sehr leicht ─────────────────────────────────────────────────
+  // Grundbegriffe, eindeutige Antworten, 1–2 lockere Distraktoren erlaubt.
+  // Themen wechseln: Ausbildung → Sozialversicherung → Geld → Beruf → Sozialversicherung
+
+  {tier:1,
+ q:"Was bekommt ein Lehrling jeden Monat vom Betrieb für seine Arbeit?",
+   a:["Einen Gutschein","Eine Ausbildungsvergütung","Einen Pokal","Nichts – Ausbildung ist Ehrensache"],
+   c:1,
+   tipp:"Es ist kein Geschenk, sondern eine gesetzliche Pflicht des Betriebs."},
+
+  {tier:1,
+   q:"Welche der folgenden Versicherungen zahlt, wenn jemand zum Arzt geht?",
+   a:["Tierversicherung","Rentenversicherung","Krankenversicherung","Hausratversicherung"],
+   c:2,
+   tipp:"Der Name dieser Versicherung verrät schon, wofür sie zuständig ist."},
+
+  {tier:1,
+   q:"Welche dieser Tätigkeiten ist eine Dienstleistung?",
+   a:["Autos in einer Fabrik zusammenbauen","Brot backen und in Tüten verpacken","Haare schneiden","Möbel aus Holz herstellen"],
+   c:2,
+   tipp:"Bei welcher Tätigkeit entsteht kein Produkt, das man anfassen kann?"},
+
+  {tier:1,
+   q:"Womit bezahlt man, wenn man kein Bargeld verwendet?",
+   a:["Mit einem Briefumschlag","Mit der Girocard","Mit einem Kassenbon","Mit dem Personalausweis"],
+   c:1,
+   tipp:"Diese Karte steckt im Geldbeutel fast jedes Erwachsenen."},
+
+  {tier:1,
+   q:"Wie viele Sozialversicherungen gibt es in Deutschland?",
+   a:["3","7","5","12"],
+   c:2,
+   tipp:"So viele Finger hat eine Hand."},
+
+  // ── STUFE 2 – leicht ──────────────────────────────────────────────────────
+  // Klare Zuordnungen, einfache Sprache, alle Optionen plausibel – kein Quatsch mehr.
+  // Themen: Sozialversicherung → Ausbildung → Beruf → Geld → Sozialversicherung
+
+  {tier:2,
+   q:"Jemand verliert seinen Job und bekommt vorübergehend Unterstützung vom Staat. Welche Versicherung ist zuständig?",
+   a:["Rentenversicherung","Unfallversicherung","Pflegeversicherung","Arbeitslosenversicherung"],
+   c:3,
+   tipp:"Der Name der Versicherung beschreibt genau diese Situation."},
+
+  {tier:2,
+   q:"Was muss ein Auszubildender laut Gesetz auf jeden Fall tun?",
+   a:["Eigenes Werkzeug mitbringen","Die Berufsschule besuchen und sorgfältig arbeiten","Den Betrieb auf Social Media bewerben","Überstunden ohne Bezahlung leisten"],
+   c:1,
+   tipp:"Was kostet, geht zu Lasten des Betriebs – nicht des Azubis."},
+
+  {tier:2,
+   q:"Welcher dieser Berufe ist ein Dienstleistungsberuf?",
+   a:["Tischler:in","Bäcker:in","Busfahrer:in","Schlosser:in"],
+   c:2,
+   tipp:"Welcher Beruf stellt kein Produkt her, sondern tut etwas für andere Menschen?"},
+
+  {tier:2,
+   q:"Wofür nutzt man ein Girokonto hauptsächlich?",
+   a:["Um langfristig Geld mit hohen Zinsen anzusparen","Für den täglichen Zahlungsverkehr – Gehalt, Miete, Einkäufe","Nur für Rentenzahlungen vom Staat","Ausschließlich für Firmenzahlungen"],
+   c:1,
+   tipp:"Gehalt kommt rein, Miete geht raus – welches Konto passt dazu?"},
+
+  {tier:2,
+   q:"Jemand braucht täglich Hilfe bei der Körperpflege durch einen ambulanten Dienst. Welche Versicherung übernimmt die Kosten?",
+   a:["Krankenversicherung","Rentenversicherung","Pflegeversicherung","Unfallversicherung"],
+   c:2,
+   tipp:"Diese Versicherung wurde genau für solche Fälle eingeführt."},
+
+  // ── STUFE 3 – mittel ──────────────────────────────────────────────────────
+  // Verständnisfragen, alle Optionen fachlich plausibel, Themen wechseln konsequent.
+  // Themen: Ausbildungsvertrag → Sozialversicherung → Zahlungsverkehr → Beruf → Ausbildung
+
+  {tier:3,
+   q:"Welche dieser Angaben muss zwingend in einem Ausbildungsvertrag stehen?",
+   a:["Beginn und Ende der Ausbildung sowie die Höhe der Vergütung","Schulnoten des Azubis aus der Mittelschule","Handynummer der Eltern des Azubis","Lieblingsessen des Ausbilders"],
+   c:0,
+   tipp:"Das Berufsbildungsgesetz schreibt bestimmte Mindestinhalte vor – nur sachliche, rechtlich relevante Angaben."},
+
+  {tier:3,
+   q:"Jemand verletzt sich auf dem Weg zur Arbeit. Welche Versicherung ist zuständig?",
+   a:["Krankenversicherung","Pflegeversicherung","Unfallversicherung","Rentenversicherung"],
+   c:2,
+   tipp:"Auch der Weg zur Arbeit gilt als versicherter Bereich – das ist eine eigene Säule."},
+
+  {tier:3,
+q:"Was unterscheidet einen Dauerauftrag von einer Lastschrift beim Betrag?",
+   a:["Beim Dauerauftrag ist der Betrag immer gleich hoch, bei der Lastschrift kann er variieren","Beim Dauerauftrag zahlt die Bank automatisch, bei der Lastschrift muss man selbst aktiv werden","Beide Verfahren haben immer denselben festen Betrag","Der Dauerauftrag ist immer teurer als die Lastschrift"],
+   c:0,
+   tipp:"Denk an Miete (immer gleich) im Vergleich zur Handyrechnung (unterschiedlich)."},
+
+  {tier:3,
+   q:"Warum arbeiten so viele Menschen in Berufen wie Busfahrer:in oder Fitnesstrainer:in?",
+   a:["Weil diese Berufe besonders gut bezahlt werden","Weil diese Tätigkeiten nicht von Maschinen übernommen werden können","Weil man dafür keine Ausbildung braucht","Weil der Staat diese Berufe vorschreibt"],
+   c:1,
+   tipp:"Was können Roboter bei der Arbeit mit Menschen nicht so leicht ersetzen?"},
+
+  {tier:3,
+   q:"Welche Schlüsselqualifikation beschreibt die Fähigkeit, gut im Team zu arbeiten, zuzuhören und Aufgaben zuverlässig zu übernehmen?",
+   a:["Mobilität","Lernbereitschaft","Teamfähigkeit","Kommunikationsfähigkeit"],
+   c:2,
+   tipp:"Der Begriff steckt direkt im Wort."},
+
+  // ── STUFE 4 – mittel + ────────────────────────────────────────────────────
+  // Anwendungsfragen, Fallbeispiele ohne Namen, alle Optionen fachlich plausibel.
+  // Themen: Zahlungsverkehr → Sozialversicherung → Beruf → Ausbildung → Geld
+
+  {tier:4,
+   q:"Jemand möchte seine monatliche Miete automatisch und pünktlich überweisen. Der Betrag ist jeden Monat gleich. Welches Verfahren ist am besten geeignet – und warum?",
+   a:["Lastschrift, weil der Vermieter das Geld selbst einzieht","Dauerauftrag, weil der Kontoinhaber den Auftrag selbst erteilt und der Betrag immer gleich bleibt","Kreditkarte, weil man damit flexibel ist","Überweisung, weil man jeden Monat selbst aktiv werden muss"],
+   c:1,
+   tipp:"Gleicher Betrag, gleicher Termin – wer gibt den Auftrag?"},
+
+  {tier:4,
+   q:"Nach einem langen Arbeitsleben bekommt jemand monatlich Geld vom Staat, ohne noch arbeiten zu müssen. Welche Versicherung zahlt das?",
+   a:["Pflegeversicherung","Arbeitslosenversicherung","Krankenversicherung","Rentenversicherung"],
+   c:3,
+   tipp:"Diese Versicherung sichert das Alter ab – der Name verrät es."},
+
+  {tier:4,
+   q:"Warum haben Altenpfleger:innen gute Berufsaussichten für die Zukunft?",
+   a:["Weil Roboter diese Arbeit bald vollständig übernehmen werden","Weil die Bevölkerung immer älter wird und der Pflegebedarf steigt – und diese Arbeit Menschen erfordert","Weil der Beruf besonders gut bezahlt wird","Weil immer weniger Menschen diesen Beruf erlernen wollen"],
+   c:1,
+   tipp:"Stichwort: demografischer Wandel – wer wird immer mehr gebraucht?"},
+
+  {tier:4,
+   q:"Welche dieser Möglichkeiten führt nach dem Schulabschluss direkt zu einem anerkannten Berufsabschluss?",
+   a:["Ein freiwilliges soziales Jahr","Ein Berufsvorbereitungsjahr","Eine duale Berufsausbildung","Ein längeres Praktikum im Wunschbetrieb"],
+   c:2,
+   tipp:"Drei davon sind Orientierung oder Vorbereitung – eine ist echte Ausbildung."},
+
+  {tier:4,
+   q:"Welche dieser Möglichkeiten ist KEIN bargeldloses Zahlungsverfahren?",
+   a:["Überweisung","Zahlung mit der Girocard","Zahlung mit PayPal","Zahlung mit Münzen und Scheinen"],
+   c:3,
+   tipp:"Bargeld ist das genaue Gegenteil von bargeldlos."},
+
+  // ── STUFE 5 – schwer ──────────────────────────────────────────────────────
+// Echtes Verständnis nötig, Distraktoren sind fachlich plausibel.
+  // Themen: Sozialversicherung → Ausbildungsvertrag → Zahlungsverkehr → Beruf → Geld
+
+  {tier:5,
+   q:"Ein Kollege behauptet: 'Wer sich bei der Arbeit verletzt, wird von der Krankenversicherung behandelt.' Stimmt das?",
+   a:["Ja, die Krankenversicherung ist immer zuständig","Ja, aber nur bei leichten Verletzungen","Nein, bei Arbeitsunfällen ist die gesetzliche Unfallversicherung zuständig","Nein, der Arbeitgeber muss selbst für alle Kosten aufkommen"],
+   c:2,
+   tipp:"Für Arbeitsunfälle gibt es eine eigene Säule der Sozialversicherung."},
+
+  {tier:5,
+   q:"Welcher dieser Punkte muss NICHT zwingend im Ausbildungsvertrag stehen?",
+   a:["Höhe der Ausbildungsvergütung","Dauer der Probezeit","Schulnoten des Azubis aus der Mittelschule","Beginn und Ende der Ausbildung"],
+   c:2,
+   tipp:"Das Berufsbildungsgesetz regelt die Pflichtinhalte – persönliche Vorgeschichte gehört nicht dazu."},
+
+  {tier:5,
+   q:"Jemand zahlt seine Handyrechnung automatisch – der Betrag ist jeden Monat anders. Welches Verfahren wird hier verwendet, und warum ist ein Dauerauftrag dafür ungeeignet?",
+   a:["Dauerauftrag, weil er automatisch läuft","Lastschrift, weil der Anbieter den jeweils fälligen Betrag selbst einzieht – beim Dauerauftrag wäre der Betrag immer gleich","Überweisung, weil man damit flexibel ist","Kreditkarte, weil sie weltweit akzeptiert wird"],
+   c:1,
+   tipp:"Wer zieht das Geld ein – du oder der Anbieter? Und ist der Betrag immer gleich?"},
+
+  {tier:5,
+   q:"Warum haben Erzieher:innen gute Berufsaussichten in der Zukunft?",
+   a:["Weil Erzieher:innen bald durch KI-gestützte Lernprogramme ersetzt werden","Weil immer mehr Eltern berufstätig sind, Betreuungsplätze gebraucht werden und diese Arbeit nicht von Maschinen übernommen werden kann","Weil die Ausbildung besonders kurz ist","Weil der Beruf besonders gut bezahlt wird"],
+   c:1,
+   tipp:"Kinderbetreuung braucht Menschen – was können Maschinen hier nicht leisten?"},
+
+  {tier:5,
+   q:"Welches Sparmotiv passt zu jemandem, der Geld zurücklegt, weil er nicht weiß, was die Zukunft bringt – zum Beispiel wenn die Waschmaschine kaputtgeht?",
+   a:["Sparen für eine große Anschaffung","Sparen für den Urlaub","Sparen für Notfälle","Sparen zum Vermögensaufbau"],
+   c:2,
+   tipp:"Man weiß nicht, wann es gebraucht wird – aber man ist vorbereitet."},
+
+  // ── STUFE 6 – schwer + ────────────────────────────────────────────────────
+  // Detailwissen, Transferaufgaben, alle vier Optionen auf den ersten Blick plausibel.
+  // Themen: Sozialversicherung → Ausbildung → Schlüsselqualifikation → Beruf → Geld
+
+  {tier:6,
+   q:"Wer trägt die Beiträge zur gesetzlichen Unfallversicherung – und warum ist das anders als bei den anderen Sozialversicherungen?",
+   a:["Arbeitnehmer und Arbeitgeber je zur Hälfte, weil beide vom Schutz profitieren","Nur der Arbeitgeber, weil er für sichere Arbeitsbedingungen verantwortlich ist","Nur der Arbeitnehmer, weil er das Risiko trägt","Der Staat, weil Arbeitsunfälle als gesellschaftliches Problem gelten"],
+   c:1,
+   tipp:"Wer ist verantwortlich dafür, dass der Arbeitsplatz sicher ist?"},
+
+  {tier:6,
+   q:"Ein Azubi besteht die Abschlussprüfung mit sehr guter Note. Hat er damit automatisch Anspruch darauf, vom Betrieb übernommen zu werden?",
+   a:["Ja, das schreibt das Berufsbildungsgesetz vor","Ja, wenn die Note gut genug ist","Nein, eine gesetzliche Übernahmepflicht gibt es nicht","Nein, aber der Betrieb muss eine schriftliche Begründung liefern"],
+   c:2,
+   tipp:"Ausbildungsvertrag und Arbeitsvertrag sind zwei verschiedene Dinge."},
+
+  {tier:6,
+   q:"Was beschreibt Lernbereitschaft als Schlüsselqualifikation am besten?",
+   a:["Man lernt schnell auswendig und hat gute Noten","Man ist bereit, sich im Laufe des Berufslebens immer wieder neues Wissen und neue Fähigkeiten anzueignen","Man kann anderen gut etwas erklären","Man arbeitet besonders schnell"],
+   c:1,
+   tipp:"Die Anforderungen im Beruf verändern sich mehrfach im Laufe eines Arbeitslebens – was muss man deshalb können?"},
+
+  {tier:6,
+   q:"Warum haben Elektroniker:innen gute Zukunftsaussichten?",
+   a:["Weil Elektronik bald nicht mehr gebraucht wird","Weil ihre Arbeit vollständig automatisiert werden kann","Weil der Ausbau von Solaranlagen und Smart-Home-Systemen Fachkräfte erfordert, die vor Ort installieren","Weil sie besonders gut verdienen"],
+   c:2,
+   tipp:"Energiewende und Digitalisierung brauchen Menschen, die Technik vor Ort installieren."},
+
+  {tier:6,
+   q:"Welcher Vorteil der Kartenzahlung trifft auf einem Wochenmarkt mit schlechtem Internetnetz am wenigsten zu?",
+   a:["Kartenzahlung ist hygienischer als Bargeld","Kartenzahlung ist schneller als Bargeld zählen","Kartenzahlung ist überall problemlos möglich","Kartenzahlung hinterlässt einen Nachweis auf dem Kontoauszug"],
+   c:2,
+   tipp:"Was passiert, wenn das Kartenterminal keinen Empfang hat?"},
+
+  // ── STUFE 7 – Profi ───────────────────────────────────────────────────────
+  // Synthese, vollständige Begründungen, alle Optionen auf den ersten Blick plausibel.
+  // Themen: Zahlungsverkehr → Sozialversicherung → Schlüsselqualifikation → Beruf → Ausbildung
+
+  {tier:7,
+   q:"Welche Aussage zum Unterschied zwischen Dauerauftrag und Lastschrift ist vollständig korrekt?",
+   a:["Beim Dauerauftrag erteilt der Kontoinhaber den Auftrag selbst; der Betrag ist fest. Bei der Lastschrift zieht der Empfänger das Geld ein; der Betrag kann variieren.","Beide Verfahren funktionieren gleich – der Unterschied liegt nur in der Bezeichnung.","Beim Dauerauftrag zieht der Empfänger das Geld ein; bei der Lastschrift überweist der Kontoinhaber selbst.","Lastschrift und Dauerauftrag sind nur für Unternehmen, nicht für Privatpersonen geeignet."],
+   c:0,
+   tipp:"Zwei Kriterien entscheiden: Wer gibt den Auftrag? Und ist der Betrag immer gleich?"},
+
+  {tier:7,
+   q:"Welche Aussage zur Finanzierung der Sozialversicherungen ist korrekt?",
+   a:["Alle fünf Versicherungen werden ausschließlich vom Staat aus Steuergeldern finanziert","Die Beiträge zur Unfallversicherung zahlen Arbeitnehmer und Arbeitgeber je zur Hälfte","Die meisten Sozialversicherungen werden paritätisch finanziert – die Unfallversicherung trägt allein der Arbeitgeber","Sozialversicherungsbeiträge sind freiwillig und individuell wählbar"],
+   c:2,
+   tipp:"Paritätisch bedeutet je zur Hälfte – aber gilt das wirklich für alle fünf Versicherungen?"},
+
+  {tier:7,
+   q:"Warum wird Kommunikationsfähigkeit in der Arbeitswelt der Zukunft immer wichtiger – obwohl (oder gerade weil) KI immer leistungsfähiger wird?",
+   a:["Weil KI Kommunikation vollständig übernimmt und Menschen nur noch kontrollieren müssen","Weil KI viele Routineaufgaben übernimmt und dadurch die Arbeit mit Menschen wichtiger wird – und damit die Fähigkeit, klar zu kommunizieren","Weil Schreiben und Lesen durch KI überflüssig werden","Weil Telefonate bald gesetzlich vorgeschrieben werden"],
+   c:1,
+   tipp:"Was bleibt übrig, wenn Maschinen die Routinearbeit erledigen?"},
+
+  {tier:7,
+   q:"Was versteht man unter dem Begriff 'Dienstleistung' – und was grenzt ihn von anderen Berufen ab?",
+   a:["Eine Dienstleistung ist jede bezahlte Arbeit, also auch das Herstellen von Waren","Eine Dienstleistung ist eine Arbeit für Menschen, bei der kein materielles Produkt entsteht – z.B. Haare schneiden oder Busfahren","Eine Dienstleistung ist nur dann eine Dienstleistung, wenn sie vom Staat angeboten wird","Eine Dienstleistung entsteht immer in einer Fabrik oder Werkstatt"],
+   c:1,
+   tipp:"Was ist der entscheidende Unterschied zu einem Handwerker, der ein Möbelstück baut?"},
+
+  {tier:7,
+   q:"Welche Kombination aus Zahlungsverfahren und Beispiel ist FALSCH?",
+   a:["Dauerauftrag – monatliche Miete in immer gleicher Höhe","Lastschrift – monatlich wechselnde Handyrechnung","Überweisung – einmalige Zahlung an einen Handwerker","Dauerauftrag – schwankende Stromrechnung, die jeden Monat anders ist"],
+   c:3,
+   tipp:"Beim Dauerauftrag ist der Betrag immer gleich – passt das zu einer schwankenden Rechnung?"}
+];
+
+var state = {
+  current: 0, score: 0, wrong: 0, skipped: 0, answered: false,
+  jokers: {"5050": false, "tipp": false, "skip": false}
+};
+
+function getEl(id) { return document.getElementById(id); }
+
+function start() {
+  state = {current:0, score:0, wrong:0, skipped:0, answered:false, jokers:{"5050":false,"tipp":false,"skip":false}};
+  var jokerBtns = document.querySelectorAll(".joker");
+  for (var i = 0; i < jokerBtns.length; i++) { jokerBtns[i].classList.remove("used"); }
+  getEl("start-screen").style.display = "none";
+  getEl("end-screen").style.display = "none";
+  getEl("game-screen").style.display = "block";
+  load();
+}
+
+function load() {
+  state.answered = false;
+  var q = QUESTIONS[state.current];
+  getEl("num").textContent = state.current + 1;
+  getEl("tier-pill").textContent = "Stufe " + q.tier + " · " + TIER_NAMES[q.tier];
+  getEl("score").textContent = state.score;
+  getEl("fill").style.width = (state.current / QUESTIONS.length * 100) + "%";
+  getEl("question").textContent = q.q;
+  getEl("hint-box").classList.remove("show");
+  getEl("hint-box").innerHTML = "";
+  getEl("next-btn").style.display = "none";
+  var wrap = getEl("answers");
+  wrap.innerHTML = "";
+  var L = ["A","B","C","D"];
+  for (var i = 0; i < q.a.length; i++) {
+    (function(idx) {
+      var b = document.createElement("button");
+   b.className = "answer";
+ b.innerHTML = '<span class="letter">' + L[idx] + '</span><span>' + q.a[idx] + '</span>';
+      b.onclick = function() { pick(idx); };
+      wrap.appendChild(b);
+    })(i);
+  }
+}
+
+function pick(idx) {
+  if (state.answered) return;
+var btns = document.querySelectorAll(".answer");
+  if (btns[idx].classList.contains("disabled")) return;
+  state.answered = true;
+  btns[idx].classList.add("selected");
+  var q = QUESTIONS[state.current];
+  setTimeout(function() {
+    for (var i = 0; i < btns.length; i++) { btns[i].classList.add("disabled"); }
+    btns[idx].classList.remove("selected");
+if (idx === q.c) {
+      btns[idx].classList.add("correct");
+ state.score++;
+      getEl("score").textContent = state.score;
+    } else {
+    btns[idx].classList.add("wrong");
+      btns[q.c].classList.add("correct");
+      state.wrong++;
+    }
+    getEl("next-btn").style.display = "inline-block";
+  }, 900);
+}
+
+function useJoker(type) {
+  if (state.jokers[type] || state.answered) return;
+  state.jokers[type] = true;
+  var jBtn = document.querySelector('.joker[data-jk="' + type + '"]');
+  jBtn.classList.add("used");
+  var q = QUESTIONS[state.current];
+  var btns = document.querySelectorAll(".answer");
+  if (type === "5050") {
+ var wrong = [];
+    for (var i = 0; i < 4; i++) { if (i !== q.c) wrong.push(i); }
+ wrong.sort(function() { return Math.random() - 0.5; });
+    btns[wrong[0]].classList.add("disabled");
+    btns[wrong[1]].classList.add("disabled");
+  } else if (type === "tipp") {
+    getEl("hint-box").innerHTML = "<strong>Tipp:</strong> " + q.tipp;
+    getEl("hint-box").classList.add("show");
+  } else if (type === "skip") {
+    state.answered = true;
+    state.skipped++;
+    for (var j = 0; j < btns.length; j++) { btns[j].classList.add("disabled"); }
+    btns[q.c].classList.add("correct");
+getEl("hint-box").innerHTML = "Frage übersprungen – die richtige Antwort ist markiert.";
+    getEl("hint-box").classList.add("show");
+    getEl("next-btn").style.display = "inline-block";
+  }
+}
+
+function next() {
+  state.current++;
+  if (state.current >= QUESTIONS.length) { end(); } else { load(); }
+}
+
+function end() {
+  getEl("game-screen").style.display = "none";
+  getEl("end-screen").style.display = "block";
+  getEl("end-score").textContent = state.score + " / " + QUESTIONS.length;
+  getEl("stat-correct").textContent = state.score;
+  getEl("stat-wrong").textContent = state.wrong;
+  getEl("stat-skipped").textContent = state.skipped;
+  var pct = state.score / QUESTIONS.length;
+  var t, m;
+  if (pct === 1)       { t = "WiB-Millionär:in!";      m = "Perfekt – alle 35 Fragen richtig. Das Studio dreht durch."; }
+  else if (pct >= 0.85){ t = "Sehr stark!";         m = "Fast perfekt. Nur ein paar kleine Lücken."; }
+  else if (pct >= 0.7) { t = "Solides Ergebnis"; m = "Du hast die wichtigsten Themen drauf."; }
+  else if (pct >= 0.5) { t = "Knapp dabei";   m = "Schau dir die schwierigeren Themen nochmal an."; }
+  else { t = "Noch Luft nach oben";     m = "Eine Wiederholungsrunde lohnt sich – beim nächsten Mal läuft's besser."; }
+  getEl("end-title").textContent = t;
+  getEl("end-msg").textContent = m;
+}
+
+window.onload = function() {
+  getEl("start-btn").onclick = start;
+  getEl("restart-btn").onclick = start;
+  getEl("next-btn").onclick = next;
+  var jokerBtns = document.querySelectorAll(".joker");
+  for (var i = 0; i < jokerBtns.length; i++) {
+ (function(btn) {
+   btn.onclick = function() { useJoker(btn.getAttribute("data-jk")); };
+    })(jokerBtns[i]);
+  }
+};
+</script>
+</body>
+</html>
